@@ -2,7 +2,6 @@ package handler
 
 import (
 	"errands-backend/internal/middleware"
-	"net/http"
 
 	"github.com/gin-gonic/gin"
 )

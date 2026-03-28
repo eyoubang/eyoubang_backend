@@ -14,7 +14,7 @@ services:
       - ./uploads:/app/uploads
 
   mysql:
-    image: mysql:8.0
+    image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/mysql:8.0
     container_name: errands-mysql
     restart: always
     environment:
@@ -27,14 +27,14 @@ services:
       - mysql_data:/var/lib/mysql
 
   redis:
-    image: redis:7-alpine
+    image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/redis:7-alpine
     container_name: errands-redis
     restart: always
     ports:
       - "6379:6379"
 
   nginx:
-    image: nginx:1.27-alpine
+    image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/nginx:1.27-alpine
     container_name: errands-nginx
     restart: always
     ports:

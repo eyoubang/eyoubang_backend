@@ -32,7 +32,7 @@ func (h *OrderHandler) Create(c *gin.Context) {
 
 func (h *OrderHandler) List(c *gin.Context) {
 	uid := c.GetUint(middleware.ContextUserID)
-	role := c.GetString(middleware.ContextUserRole)
+	role := c.GetString(middleware.ContextRole)
 	status := c.Query("status")
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	size, _ := strconv.Atoi(c.DefaultQuery("size", "20"))

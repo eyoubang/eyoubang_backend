@@ -4,7 +4,6 @@ import (
 	"context"
 	"errands-backend/internal/model"
 	"errands-backend/internal/repository"
-	"time"
 )
 
 type OrderService struct {

@@ -1,10 +1,9 @@
 package service
 
 import (
+	"errands-backend/internal/auth"
 	"errands-backend/internal/model"
 	"errands-backend/internal/repository"
-	"fmt"
-	"time"
 
 	"golang.org/x/crypto/bcrypt"
 )

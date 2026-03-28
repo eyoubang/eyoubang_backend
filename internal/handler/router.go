@@ -3,7 +3,6 @@ package handler
 import (
 	"errands-backend/internal/middleware"
 	"errands-backend/internal/model"
-	"time"
 
 	"github.com/gin-gonic/gin"
 )
