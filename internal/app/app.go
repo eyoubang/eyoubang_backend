@@ -25,6 +25,11 @@ import (
 	"gorm.io/gorm"
 )
 
+const (
+	dependencyStartupTimeout = 90 * time.Second
+	dependencyRetryInterval  = 2 * time.Second
+)
+
 type Application struct {
 	Config    *config.Config
 	Logger    *zap.Logger
@@ -46,12 +51,20 @@ func Run() error {
 	}
 	defer lg.Sync()
 
-	db, err := infra.NewDB(cfg.MySQLDSN)
-	if err != nil {
+	var db *gorm.DB
+	if err = waitForDependency("mysql", lg, func() error {
+		var connErr error
+		db, connErr = infra.NewDB(cfg.MySQLDSN)
+		return connErr
+	}); err != nil {
 		return err
 	}
-	rd, err := infra.NewRedis(cfg.RedisAddr, cfg.RedisPass, cfg.RedisDB)
-	if err != nil {
+	var rd *redis.Client
+	if err = waitForDependency("redis", lg, func() error {
+		var connErr error
+		rd, connErr = infra.NewRedis(cfg.RedisAddr, cfg.RedisPass, cfg.RedisDB)
+		return connErr
+	}); err != nil {
 		return err
 	}
 	pub, err := infra.NewPublisher(cfg.RabbitMQURL)
@@ -89,7 +102,7 @@ func Run() error {
 		},
 	})
 	handlers := handler.NewHandler(services)
-	router := handler.NewRouter(handlers)
+	router := handler.NewRouter(handlers, app.DB, app.Redis)
 
 	// Cron Jobs (To be refactored into service job)
 	// app.Cron.AddFunc(cfg.OrderTimeout, func() {
@@ -138,4 +151,30 @@ func (a *Application) migrate() error {
 		&model.Review{},
 		&model.OrderEvent{},
 	)
+}
+
+func waitForDependency(name string, logger *zap.Logger, connect func() error) error {
+	deadline := time.Now().Add(dependencyStartupTimeout)
+	attempt := 1
+	var lastErr error
+
+	for {
+		if err := connect(); err == nil {
+			return nil
+		} else {
+			lastErr = err
+		}
+
+		if time.Now().Add(dependencyRetryInterval).After(deadline) {
+			return fmt.Errorf("wait for %s failed: %w", name, lastErr)
+		}
+
+		logger.Warn("dependency not ready",
+			zap.String("dependency", name),
+			zap.Int("attempt", attempt),
+			zap.Error(lastErr),
+		)
+		attempt++
+		time.Sleep(dependencyRetryInterval)
+	}
 }

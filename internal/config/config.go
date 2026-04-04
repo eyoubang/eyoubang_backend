@@ -1,7 +1,9 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/spf13/viper"
@@ -23,9 +25,7 @@ type Config struct {
 
 func Load() (*Config, error) {
 	v := viper.New()
-	v.SetConfigName(".env")
 	v.SetConfigType("env")
-	v.AddConfigPath(".")
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	v.AutomaticEnv()
 
@@ -41,11 +41,28 @@ func Load() (*Config, error) {
 	v.SetDefault("ORDER_TIMEOUT_CRON", "@every 1m")
 	v.SetDefault("PAYMENT_CALLBACK_SECRET", "change-callback-secret")
 
-	_ = v.ReadInConfig()
+	if err := readConfig(v); err != nil {
+		return nil, err
+	}
 
 	cfg := &Config{}
 	if err := v.Unmarshal(cfg); err != nil {
 		return nil, fmt.Errorf("load config failed: %w", err)
 	}
 	return cfg, nil
+}
+
+func readConfig(v *viper.Viper) error {
+	for _, fileName := range []string{".env", ".env.example"} {
+		v.SetConfigFile(fileName)
+		if err := v.ReadInConfig(); err == nil {
+			return nil
+		} else {
+			var notFound viper.ConfigFileNotFoundError
+			if !errors.As(err, &notFound) && !errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("read config failed: %w", err)
+			}
+		}
+	}
+	return nil
 }

@@ -66,26 +66,41 @@ runner-system
   │   │   └── ...
 ```
 
-## 快速启动
+## Docker 启动
 
-1. 复制配置：
-
-```bash
-cp .env.example .env
-```
-
-2. 启动依赖与服务：
+1. 直接构建并启动全部服务：
 
 ```bash
-docker compose up --build
+docker compose up --build -d
 ```
 
-3. 健康检查：
+2. 查看各容器健康状态：
+
+```bash
+docker compose ps
+```
+
+3. 验证健康检查：
 
 ```bash
 curl http://localhost/healthz
 curl http://localhost/readyz
+curl http://localhost:8080/readyz
 ```
+
+4. 查看后端日志：
+
+```bash
+docker compose logs -f backend
+```
+
+## 配置说明
+
+- Docker Compose 默认即可启动，不要求预先手工复制 `.env`。
+- Docker Compose 内置了指向 `mysql` 与 `redis` 的容器网络配置，不会受宿主机本地 `.env` 中数据库地址影响。
+- 如需覆盖密钥类配置，可复制 `.env.example` 为 `.env` 后修改，Compose 会读取根目录 `.env` 中的同名变量。
+- 容器内应用会按 `.env` → `.env.example` → 环境变量默认值 的顺序补齐配置，镜像直接运行时也能拿到 Docker 网络下的 MySQL 与 Redis 默认地址。
+- `UPLOAD_DIR` 在 Compose 中默认映射为 `/app/uploads`，并挂载到宿主机 `./uploads`。
 
 ## 接口文档
 
@@ -174,7 +189,8 @@ curl http://localhost/readyz
 
 ## 说明
 
-- RabbitMQ 目前是可插拔发布接口，默认空实现。
+- RabbitMQ 目前是可插拔发布接口，默认空实现；保持 `RABBITMQ_URL` 为空时不会阻塞 Docker 启动。
 - 微信支付当前为可联调的回调模拟流程，便于先打通业务闭环。
 - 回调签名：`X-Signature = hex(hmac_sha256(raw_body, PAYMENT_CALLBACK_SECRET))`
 - 幂等键：可在下单与创建支付时传 `Idempotency-Key` 请求头
+- `/healthz` 用于存活检查，`/readyz` 会同时校验 MySQL 与 Redis 连通性；Compose 中后端与 Nginx 的健康状态均基于该就绪能力。

@@ -5,9 +5,11 @@ import (
 	"errands-backend/internal/model"
 
 	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
+	"gorm.io/gorm"
 )
 
-func NewRouter(h *Handler) *gin.Engine {
+func NewRouter(h *Handler, db *gorm.DB, redis *redis.Client) *gin.Engine {
 	r := gin.Default()
 	r.Use(middleware.RequestID())
 
@@ -19,8 +21,10 @@ func NewRouter(h *Handler) *gin.Engine {
 	messageH := NewMessageHandler(h)
 	reviewH := NewReviewHandler(h)
 	systemH := NewSystemHandler(h)
+	healthH := NewHealthHandler(db, redis)
 
-	r.GET("/healthz", func(c *gin.Context) { Success(c, "ok") })
+	r.GET("/healthz", healthH.Liveness)
+	r.GET("/readyz", healthH.Readiness)
 
 	// Auth
 	auth := r.Group("/api/v1/auth")
