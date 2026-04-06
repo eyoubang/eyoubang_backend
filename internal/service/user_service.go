@@ -22,6 +22,9 @@ func (s *UserService) Register(phone, password, name, role string) (*model.User,
 	if err != nil {
 		return nil, err
 	}
+	if role == "" {
+		role = model.RoleUser
+	}
 	u := &model.User{
 		Phone:    phone,
 		Password: string(hash),

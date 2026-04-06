@@ -1,15 +1,47 @@
-FROM swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/golang:1.22-alpine AS builder
+FROM golang:1.22-alpine AS builder
+
+ARG HTTP_PROXY
+ARG HTTPS_PROXY
+ARG http_proxy
+ARG https_proxy
+
+ENV HTTP_PROXY=${HTTP_PROXY}
+ENV HTTPS_PROXY=${HTTPS_PROXY}
+ENV http_proxy=${http_proxy}
+ENV https_proxy=${https_proxy}
+
 WORKDIR /app
-ENV GOPROXY=https://goproxy.cn,direct
+
+RUN go env -w GOPROXY=https://goproxy.cn,direct
+
+COPY go.mod go.sum ./
+RUN go mod download
+
 COPY . .
-RUN go mod tidy
+
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o server ./cmd/server
 
-FROM swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/alpine:3.20
+FROM ubuntu:22.04
+
 WORKDIR /app
-RUN apk add --no-cache ca-certificates wget
+
+RUN apt-get update && apt-get install -y \
+    mysql-server redis-server nginx curl \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN mkdir -p /app/uploads /run/mysqld /var/lib/mysql /var/log/mysql
+
 COPY --from=builder /app/server /app/server
+COPY .env /app/.env
 COPY .env.example /app/.env.example
-RUN mkdir -p /app/uploads
-EXPOSE 8080
-ENTRYPOINT ["/app/server"]
+COPY start.sh /app/start.sh
+COPY my.cnf /etc/mysql/conf.d/my.cnf
+COPY nginx.conf /etc/nginx/nginx.conf
+
+RUN chmod +x /app/start.sh \
+    && chown -R root:root /app \
+    && chown -R mysql:mysql /var/lib/mysql /run/mysqld /var/log/mysql
+
+EXPOSE 8080 3306 6379 80
+
+CMD ["/app/start.sh"]
