@@ -47,7 +47,14 @@ func (r *MessageRepository) CountUnreadNotifications(uid uint) (int64, error) {
 }
 
 func (r *MessageRepository) MarkNotificationRead(id, uid uint) error {
-	return r.db.Model(&model.Notification{}).Where("id = ? AND user_id = ?", id, uid).Update("read", true).Error
+	tx := r.db.Model(&model.Notification{}).Where("id = ? AND user_id = ?", id, uid).Update("read", true)
+	if tx.Error != nil {
+		return tx.Error
+	}
+	if tx.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }
 
 func (r *MessageRepository) MarkAllNotificationsRead(uid uint) error {

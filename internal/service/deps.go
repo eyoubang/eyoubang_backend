@@ -40,9 +40,9 @@ func NewServices(deps Deps) *Services {
 		Address:  NewAddressService(deps.Repos.Address),
 		Order:    NewOrderService(deps.Repos.Order, deps.Repos.Rider),
 		Rider:    NewRiderService(deps.Repos.Rider),
-		Payment:  NewPaymentService(deps.Repos.Payment, deps.Config),
-		Message:  NewMessageService(deps.Repos.Message, deps.Publisher),
-		Review:   NewReviewService(deps.Repos.Review),
+		Payment:  NewPaymentService(deps.Repos.Payment, deps.Repos.Order, deps.Config),
+		Message:  NewMessageService(deps.Repos.Message, deps.Repos.Order, deps.Publisher),
+		Review:   NewReviewService(deps.Repos.Review, deps.Repos.Order, deps.Repos.User),
 		System:   NewSystemService(deps.Config),
 	}
 }

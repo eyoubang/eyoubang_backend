@@ -102,7 +102,7 @@ func Run() error {
 		},
 	})
 	handlers := handler.NewHandler(services)
-	router := handler.NewRouter(handlers, app.DB, app.Redis)
+	router := handler.NewRouter(handlers, app.DB, app.Redis, app.JWT)
 
 	// Cron Jobs (To be refactored into service job)
 	// app.Cron.AddFunc(cfg.OrderTimeout, func() {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errands-backend/internal/model"
 	"errands-backend/internal/repository"
+	"strings"
 )
 
 type OrderService struct {
@@ -16,10 +17,22 @@ func NewOrderService(repo *repository.OrderRepository, riderRepo *repository.Rid
 }
 
 func (s *OrderService) Create(order *model.Order) error {
-	// 计算价格
-	order.AmountFen = CalcOrderPrice(order.DistanceMeter, 5.0, false) // 简化：默认重量5kg，非夜间
+	if err := validateOrder(order); err != nil {
+		return err
+	}
+	order.AmountFen = CalcOrderPrice(order.DistanceMeter, 5.0, false)
 	order.Status = model.OrderStatusPending
-	return s.repo.Create(order)
+	if err := s.repo.Create(order); err != nil {
+		return err
+	}
+	return s.repo.CreateEvent(&model.OrderEvent{
+		OrderID:      order.ID,
+		FromStatus:   "",
+		ToStatus:     model.OrderStatusPending,
+		OperatorID:   order.UserID,
+		OperatorRole: model.RoleUser,
+		Note:         "order created",
+	})
 }
 
 func (s *OrderService) List(uid uint, role string, status string, page, size int) ([]model.Order, error) {
@@ -30,8 +43,27 @@ func (s *OrderService) Get(id uint) (*model.Order, error) {
 	return s.repo.FindByID(id)
 }
 
+func (s *OrderService) GetForUser(id, uid uint, role string) (*model.Order, error) {
+	order, err := s.repo.FindByID(id)
+	if err != nil {
+		return nil, err
+	}
+	if err := ensureOrderAccess(order, uid, role); err != nil {
+		return nil, err
+	}
+	return order, nil
+}
+
 func (s *OrderService) ListEvents(orderID uint) ([]model.OrderEvent, error) {
 	return s.repo.ListEvents(orderID)
+}
+
+func (s *OrderService) ListEventsForUser(orderID, uid uint, role string) ([]model.OrderEvent, error) {
+	order, err := s.GetForUser(orderID, uid, role)
+	if err != nil {
+		return nil, err
+	}
+	return s.repo.ListEvents(order.ID)
 }
 
 func (s *OrderService) Cancel(id, uid uint) error {
@@ -85,6 +117,7 @@ func (s *OrderService) Accept(id, courierID uint) error {
 }
 
 func (s *OrderService) UpdateStatus(id, courierID uint, status string) error {
+	status = strings.TrimSpace(status)
 	order, err := s.repo.FindByID(id)
 	if err != nil {
 		return err
@@ -110,14 +143,38 @@ func (s *OrderService) UpdateStatus(id, courierID uint, status string) error {
 	})
 }
 
-func (s *OrderService) AutoDispatch(orderID uint) error {
-	// 简单实现：找到最近的在线骑手（这里只演示逻辑）
-	riders, err := s.riderRepo.FindOnlineRiders(context.Background())
-	if err != nil || len(riders) == 0 {
-		return nil // 无骑手
+func (s *OrderService) AutoDispatch(orderID, requesterID uint) error {
+	order, err := s.repo.FindByID(orderID)
+	if err != nil {
+		return err
 	}
-	// ... 派单逻辑 ...
-	return nil
+	if order.UserID != requesterID {
+		return model.ErrForbidden
+	}
+	if order.Status != model.OrderStatusPending || order.CourierUserID != 0 {
+		return model.ErrInvalidStatus
+	}
+	riders, err := s.riderRepo.FindOnlineRiders(context.Background())
+	if err != nil {
+		return err
+	}
+	if len(riders) == 0 {
+		return conflictf("no online couriers available")
+	}
+	from := order.Status
+	order.Status = model.OrderStatusAssigned
+	order.CourierUserID = riders[0]
+	if err := s.repo.Update(order); err != nil {
+		return err
+	}
+	return s.repo.CreateEvent(&model.OrderEvent{
+		OrderID:      order.ID,
+		FromStatus:   from,
+		ToStatus:     model.OrderStatusAssigned,
+		OperatorID:   requesterID,
+		OperatorRole: model.RoleUser,
+		Note:         "auto dispatch assigned courier",
+	})
 }
 
 // 辅助函数
@@ -159,4 +216,40 @@ func CalcOrderPrice(distanceMeter, weightKG float64, night bool) int64 {
 		total = 800
 	}
 	return total
+}
+
+func validateOrder(order *model.Order) error {
+	order.PickupAddress = strings.TrimSpace(order.PickupAddress)
+	order.DropoffAddress = strings.TrimSpace(order.DropoffAddress)
+	order.GoodsDesc = strings.TrimSpace(order.GoodsDesc)
+	order.Remark = strings.TrimSpace(order.Remark)
+	if order.PickupAddress == "" || order.DropoffAddress == "" || order.GoodsDesc == "" {
+		return badRequestf("pickup_address, dropoff_address and goods_desc are required")
+	}
+	if len(order.PickupAddress) > 255 || len(order.DropoffAddress) > 255 || len(order.GoodsDesc) > 255 || len(order.Remark) > 255 {
+		return badRequestf("order fields are too long")
+	}
+	if order.DistanceMeter <= 0 {
+		return badRequestf("distance_meter must be greater than 0")
+	}
+	if order.PickupLat < -90 || order.PickupLat > 90 || order.DropoffLat < -90 || order.DropoffLat > 90 || order.PickupLng < -180 || order.PickupLng > 180 || order.DropoffLng < -180 || order.DropoffLng > 180 {
+		return badRequestf("invalid latitude or longitude")
+	}
+	return nil
+}
+
+func ensureOrderAccess(order *model.Order, uid uint, role string) error {
+	switch role {
+	case model.RoleUser:
+		if order.UserID != uid {
+			return model.ErrForbidden
+		}
+	case model.RoleCourier:
+		if order.CourierUserID != 0 && order.CourierUserID != uid {
+			return model.ErrForbidden
+		}
+	default:
+		return model.ErrForbidden
+	}
+	return nil
 }

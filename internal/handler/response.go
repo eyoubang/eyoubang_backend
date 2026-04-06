@@ -1,9 +1,13 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 
+	"errands-backend/internal/model"
+
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 type Response struct {
@@ -45,9 +49,42 @@ func Forbidden(c *gin.Context, msg string) {
 	})
 }
 
+func NotFound(c *gin.Context, msg string) {
+	c.JSON(http.StatusNotFound, Response{
+		Code:    404,
+		Message: msg,
+	})
+}
+
+func Conflict(c *gin.Context, msg string) {
+	c.JSON(http.StatusConflict, Response{
+		Code:    409,
+		Message: msg,
+	})
+}
+
 func ServerError(c *gin.Context, err error) {
 	c.JSON(http.StatusInternalServerError, Response{
 		Code:    500,
 		Message: err.Error(),
 	})
+}
+
+func HandleError(c *gin.Context, err error) {
+	switch {
+	case err == nil:
+		return
+	case errors.Is(err, gorm.ErrRecordNotFound), errors.Is(err, model.ErrNotFound):
+		NotFound(c, err.Error())
+	case errors.Is(err, model.ErrUnauthorized):
+		Unauthorized(c, err.Error())
+	case errors.Is(err, model.ErrForbidden):
+		Forbidden(c, err.Error())
+	case errors.Is(err, model.ErrConflict), errors.Is(err, model.ErrInvalidStatus):
+		Conflict(c, err.Error())
+	case errors.Is(err, model.ErrBadRequest):
+		BadRequest(c, err)
+	default:
+		ServerError(c, err)
+	}
 }

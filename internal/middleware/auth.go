@@ -14,17 +14,33 @@ const (
 	ContextRole   = "role"
 )
 
+type response struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+func abort(c *gin.Context, status, code int, msg string) {
+	c.AbortWithStatusJSON(status, response{
+		Code:    code,
+		Message: msg,
+	})
+}
+
 func Auth(jwtSvc *auth.JWT) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authz := c.GetHeader("Authorization")
 		if authz == "" || !strings.HasPrefix(authz, "Bearer ") {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "missing or invalid authorization"})
+			abort(c, http.StatusUnauthorized, 401, "missing or invalid authorization")
 			return
 		}
-		token := strings.TrimPrefix(authz, "Bearer ")
+		token := strings.TrimSpace(strings.TrimPrefix(authz, "Bearer "))
+		if token == "" {
+			abort(c, http.StatusUnauthorized, 401, "missing or invalid authorization")
+			return
+		}
 		claims, err := jwtSvc.Parse(token)
 		if err != nil {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid token"})
+			abort(c, http.StatusUnauthorized, 401, "invalid token")
 			return
 		}
 		c.Set(ContextUserID, claims.UserID)
@@ -42,11 +58,11 @@ func RequireRoles(roles ...string) gin.HandlerFunc {
 		role, _ := c.Get(ContextRole)
 		roleStr, ok := role.(string)
 		if !ok {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "missing role"})
+			abort(c, http.StatusUnauthorized, 401, "missing role")
 			return
 		}
 		if _, ok = allow[roleStr]; !ok {
-			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "insufficient role"})
+			abort(c, http.StatusForbidden, 403, "insufficient role")
 			return
 		}
 		c.Next()

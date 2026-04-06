@@ -15,15 +15,26 @@ func NewRiderHandler(h *Handler) *RiderHandler {
 	return &RiderHandler{Handler: h}
 }
 
+type courierProfileReq struct {
+	RealName    string `json:"real_name" binding:"required,max=100"`
+	IDCard      string `json:"id_card" binding:"required,max=64"`
+	Certificate string `json:"certificate" binding:"omitempty,max=255"`
+}
+
 func (h *RiderHandler) UpsertProfile(c *gin.Context) {
-	var cp model.CourierProfile
-	if err := c.ShouldBindJSON(&cp); err != nil {
+	var req courierProfileReq
+	if err := c.ShouldBindJSON(&req); err != nil {
 		BadRequest(c, err)
 		return
 	}
+	cp := model.CourierProfile{
+		RealName:    req.RealName,
+		IDCard:      req.IDCard,
+		Certificate: req.Certificate,
+	}
 	cp.UserID = c.GetUint(middleware.ContextUserID)
 	if err := h.services.Rider.UpsertProfile(&cp); err != nil {
-		BadRequest(c, err)
+		HandleError(c, err)
 		return
 	}
 	Success(c, cp)
@@ -33,7 +44,7 @@ func (h *RiderHandler) Me(c *gin.Context) {
 	uid := c.GetUint(middleware.ContextUserID)
 	cp, err := h.services.Rider.GetProfile(uid)
 	if err != nil {
-		ServerError(c, err)
+		HandleError(c, err)
 		return
 	}
 	Success(c, cp)
@@ -51,15 +62,15 @@ func (h *RiderHandler) SetOnline(c *gin.Context) {
 	}
 	uid := c.GetUint(middleware.ContextUserID)
 	if err := h.services.Rider.SetOnline(uid, req.Online); err != nil {
-		BadRequest(c, err)
+		HandleError(c, err)
 		return
 	}
-	Success(c, nil)
+	Success(c, gin.H{"online": req.Online})
 }
 
 type locationReq struct {
-	Lat float64 `json:"lat" binding:"required"`
-	Lng float64 `json:"lng" binding:"required"`
+	Lat float64 `json:"lat" binding:"required,gte=-90,lte=90"`
+	Lng float64 `json:"lng" binding:"required,gte=-180,lte=180"`
 }
 
 func (h *RiderHandler) ReportLocation(c *gin.Context) {
@@ -70,8 +81,8 @@ func (h *RiderHandler) ReportLocation(c *gin.Context) {
 	}
 	uid := c.GetUint(middleware.ContextUserID)
 	if err := h.services.Rider.ReportLocation(uid, req.Lat, req.Lng); err != nil {
-		BadRequest(c, err)
+		HandleError(c, err)
 		return
 	}
-	Success(c, nil)
+	Success(c, gin.H{"lat": req.Lat, "lng": req.Lng})
 }

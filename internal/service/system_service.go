@@ -1,10 +1,5 @@
 package service
 
-import (
-	"errands-backend/internal/model"
-	"fmt"
-)
-
 type SystemService struct {
 	config Config
 }
@@ -42,8 +37,6 @@ func (s *SystemService) GetUploadToken() map[string]interface{} {
 	}
 }
 
-// 补充一下 model 中用到的错误定义，避免编译错误
-func init() {
-	model.ErrForbidden = fmt.Errorf("forbidden")
-	model.ErrInvalidStatus = fmt.Errorf("invalid status transition")
+func (s *SystemService) GetUploadDir() string {
+	return s.config.UploadDir
 }

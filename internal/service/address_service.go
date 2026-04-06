@@ -3,6 +3,7 @@ package service
 import (
 	"errands-backend/internal/model"
 	"errands-backend/internal/repository"
+	"strings"
 )
 
 type AddressService struct {
@@ -14,7 +15,9 @@ func NewAddressService(repo *repository.AddressRepository) *AddressService {
 }
 
 func (s *AddressService) Create(addr *model.Address) error {
-	// 如果是第一个地址，设为默认
+	if err := validateAddress(addr); err != nil {
+		return err
+	}
 	count, _ := s.repo.CountByUserID(addr.UserID)
 	if count == 0 {
 		addr.IsDefault = true
@@ -29,6 +32,9 @@ func (s *AddressService) List(uid uint) ([]model.Address, error) {
 }
 
 func (s *AddressService) Update(addr *model.Address) error {
+	if err := validateAddress(addr); err != nil {
+		return err
+	}
 	existing, err := s.repo.FindByID(addr.ID)
 	if err != nil {
 		return err
@@ -39,7 +45,6 @@ func (s *AddressService) Update(addr *model.Address) error {
 	if addr.IsDefault {
 		_ = s.repo.ResetDefault(addr.UserID)
 	}
-	// 更新字段
 	existing.Tag = addr.Tag
 	existing.Contact = addr.Contact
 	existing.Phone = addr.Phone
@@ -60,7 +65,23 @@ func (s *AddressService) Delete(id, uid uint) error {
 	if existing.UserID != uid {
 		return model.ErrForbidden
 	}
-	return s.repo.Delete(id)
+	if err := s.repo.Delete(id); err != nil {
+		return err
+	}
+	if existing.IsDefault {
+		list, err := s.repo.ListByUserID(uid)
+		if err != nil {
+			return err
+		}
+		if len(list) > 0 {
+			next := list[0]
+			next.IsDefault = true
+			if err := s.repo.Update(&next); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (s *AddressService) SetDefault(id, uid uint) error {
@@ -74,4 +95,23 @@ func (s *AddressService) SetDefault(id, uid uint) error {
 	_ = s.repo.ResetDefault(uid)
 	existing.IsDefault = true
 	return s.repo.Update(existing)
+}
+
+func validateAddress(addr *model.Address) error {
+	addr.Tag = strings.TrimSpace(addr.Tag)
+	addr.Contact = strings.TrimSpace(addr.Contact)
+	addr.Phone = strings.TrimSpace(addr.Phone)
+	addr.Province = strings.TrimSpace(addr.Province)
+	addr.City = strings.TrimSpace(addr.City)
+	addr.Detail = strings.TrimSpace(addr.Detail)
+	if addr.Contact == "" || addr.Phone == "" || addr.Detail == "" || addr.City == "" || addr.Province == "" {
+		return badRequestf("contact, phone, province, city and detail are required")
+	}
+	if len(addr.Tag) > 30 || len(addr.Contact) > 100 || len(addr.Phone) > 20 || len(addr.Province) > 50 || len(addr.City) > 50 || len(addr.Detail) > 255 {
+		return badRequestf("address fields are too long")
+	}
+	if addr.Latitude < -90 || addr.Latitude > 90 || addr.Longitude < -180 || addr.Longitude > 180 {
+		return badRequestf("invalid latitude or longitude")
+	}
+	return nil
 }

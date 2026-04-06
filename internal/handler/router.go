@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errands-backend/internal/auth"
 	"errands-backend/internal/middleware"
 	"errands-backend/internal/model"
 
@@ -9,7 +10,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func NewRouter(h *Handler, db *gorm.DB, redis *redis.Client) *gin.Engine {
+func NewRouter(h *Handler, db *gorm.DB, redis *redis.Client, jwt *auth.JWT) *gin.Engine {
 	r := gin.Default()
 	r.Use(middleware.RequestID())
 
@@ -23,6 +24,7 @@ func NewRouter(h *Handler, db *gorm.DB, redis *redis.Client) *gin.Engine {
 	systemH := NewSystemHandler(h)
 	healthH := NewHealthHandler(db, redis)
 
+	r.Static("/uploads", h.services.System.GetUploadDir())
 	r.GET("/healthz", healthH.Liveness)
 	r.GET("/readyz", healthH.Readiness)
 
@@ -41,7 +43,7 @@ func NewRouter(h *Handler, db *gorm.DB, redis *redis.Client) *gin.Engine {
 
 	// API
 	api := r.Group("/api/v1")
-	// api.Use(middleware.Auth(deps.JWT)) // Need JWT middleware setup
+	api.Use(middleware.Auth(jwt))
 	{
 		// Users
 		api.GET("/users/me", userH.Me)
@@ -73,7 +75,7 @@ func NewRouter(h *Handler, db *gorm.DB, redis *redis.Client) *gin.Engine {
 		api.POST("/orders/:id/cancel", middleware.RequireRoles(model.RoleUser), orderH.Cancel)
 		api.POST("/orders/:id/accept", middleware.RequireRoles(model.RoleCourier), orderH.Accept)
 		api.POST("/orders/:id/status", middleware.RequireRoles(model.RoleCourier), orderH.UpdateStatus)
-		api.POST("/dispatch/auto/:id", orderH.AutoDispatch)
+		api.POST("/dispatch/auto/:id", middleware.RequireRoles(model.RoleUser), orderH.AutoDispatch)
 
 		// Payments
 		api.POST("/payments/:order_id/create", middleware.RequireRoles(model.RoleUser), paymentH.Create)

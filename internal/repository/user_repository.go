@@ -30,6 +30,14 @@ func (r *UserRepository) FindByID(id uint) (*model.User, error) {
 	return &u, err
 }
 
+func (r *UserRepository) Update(u *model.User) error {
+	return r.db.Save(u).Error
+}
+
+func (r *UserRepository) UpdatePassword(id uint, password string) error {
+	return r.db.Model(&model.User{}).Where("id = ?", id).Update("password", password).Error
+}
+
 func (r *UserRepository) UpdateScore(id uint, score float64) error {
 	return r.db.Model(&model.User{}).Where("id = ?", id).Update("score", score).Error
 }

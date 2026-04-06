@@ -10,11 +10,12 @@ import (
 
 type MessageService struct {
 	repo      *repository.MessageRepository
+	orderRepo *repository.OrderRepository
 	publisher infra.Publisher
 }
 
-func NewMessageService(repo *repository.MessageRepository, publisher infra.Publisher) *MessageService {
-	return &MessageService{repo: repo, publisher: publisher}
+func NewMessageService(repo *repository.MessageRepository, orderRepo *repository.OrderRepository, publisher infra.Publisher) *MessageService {
+	return &MessageService{repo: repo, orderRepo: orderRepo, publisher: publisher}
 }
 
 // Chat Methods
@@ -23,7 +24,14 @@ func (s *MessageService) SaveChatMessage(msg *model.ChatMessage) error {
 	return s.repo.CreateChatMessage(msg)
 }
 
-func (s *MessageService) ChatHistory(orderID uint) ([]model.ChatMessage, error) {
+func (s *MessageService) ChatHistory(orderID, uid uint, role string) ([]model.ChatMessage, error) {
+	order, err := s.orderRepo.FindByID(orderID)
+	if err != nil {
+		return nil, err
+	}
+	if err := ensureOrderAccess(order, uid, role); err != nil {
+		return nil, err
+	}
 	return s.repo.ListChatHistory(orderID)
 }
 
