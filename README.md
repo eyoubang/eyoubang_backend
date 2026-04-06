@@ -74,6 +74,13 @@ runner-system
 docker compose up --build -d
 ```
 
+如本机无法直接访问 Docker Hub，Compose 会默认通过 `IMAGE_MIRROR=swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io` 拉取基础镜像；也可在启动前自行覆盖：
+
+```bash
+$env:IMAGE_MIRROR="swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io"
+docker compose up --build -d
+```
+
 2. 查看各容器健康状态：
 
 ```bash

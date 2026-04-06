@@ -1,4 +1,6 @@
-FROM golang:1.22-alpine AS builder
+ARG IMAGE_MIRROR=swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io
+
+FROM ${IMAGE_MIRROR}/golang:1.22-alpine AS builder
 
 ARG HTTP_PROXY
 ARG HTTPS_PROXY
@@ -21,7 +23,7 @@ COPY . .
 
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o server ./cmd/server
 
-FROM ubuntu:22.04
+FROM ${IMAGE_MIRROR}/ubuntu:22.04
 
 WORKDIR /app
 
@@ -38,7 +40,8 @@ COPY start.sh /app/start.sh
 COPY my.cnf /etc/mysql/conf.d/my.cnf
 COPY nginx.conf /etc/nginx/nginx.conf
 
-RUN chmod +x /app/start.sh \
+RUN sed -i 's/\r$//' /app/start.sh \
+    && chmod +x /app/start.sh \
     && chown -R root:root /app \
     && chown -R mysql:mysql /var/lib/mysql /run/mysqld /var/log/mysql
 

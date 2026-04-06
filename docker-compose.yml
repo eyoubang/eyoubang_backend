@@ -3,6 +3,7 @@ services:
     build:
       context: .
       args:
+        IMAGE_MIRROR: "${IMAGE_MIRROR:-swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io}"
         HTTP_PROXY: ""
         HTTPS_PROXY: ""
         http_proxy: ""
@@ -25,7 +26,7 @@ services:
       - "8080:8080"
       - "3307:3306"
       - "6379:6379"
-      - "80:80"
+      - "${NGINX_PORT:-80}:80"
     volumes:
       - ./uploads:/app/uploads
     healthcheck:
