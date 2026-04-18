@@ -23,6 +23,8 @@ func NewRouter(h *Handler, db *gorm.DB, redis *redis.Client, jwt *auth.JWT) *gin
 	reviewH := NewReviewHandler(h)
 	systemH := NewSystemHandler(h)
 	healthH := NewHealthHandler(db, redis)
+	walletH := NewWalletHandler(h)
+	feedbackH := NewFeedbackHandler(h)
 
 	r.Static("/uploads", h.services.System.GetUploadDir())
 	r.GET("/healthz", healthH.Liveness)
@@ -47,6 +49,7 @@ func NewRouter(h *Handler, db *gorm.DB, redis *redis.Client, jwt *auth.JWT) *gin
 	{
 		// Users
 		api.GET("/users/me", userH.Me)
+		api.GET("/users/me/dashboard", userH.Dashboard)
 		api.PATCH("/users/me", userH.UpdateMe)
 		api.POST("/users/password", userH.ChangePassword)
 
@@ -65,10 +68,17 @@ func NewRouter(h *Handler, db *gorm.DB, redis *redis.Client, jwt *auth.JWT) *gin
 			courier.POST("/online", riderH.SetOnline)
 			courier.POST("/location", riderH.ReportLocation)
 			courier.GET("/me", riderH.Me)
+			courier.GET("/stats/overview", riderH.StatsOverview)
+			courier.GET("/stats/trend", riderH.StatsTrend)
+			courier.GET("/stats/monthly", riderH.StatsMonthly)
+			courier.GET("/achievements/summary", riderH.AchievementSummary)
+			courier.GET("/achievements", riderH.Achievements)
 		}
 
 		// Orders
 		api.POST("/orders", middleware.RequireRoles(model.RoleUser), orderH.Create)
+		api.GET("/orders/service-types", orderH.ServiceTypes)
+		api.GET("/discovery/orders/nearby", orderH.Nearby)
 		api.GET("/orders", orderH.List)
 		api.GET("/orders/:id", orderH.Get)
 		api.GET("/orders/:id/events", orderH.ListEvents)
@@ -82,8 +92,19 @@ func NewRouter(h *Handler, db *gorm.DB, redis *redis.Client, jwt *auth.JWT) *gin
 		api.GET("/payments/:order_id", middleware.RequireRoles(model.RoleUser), paymentH.Get)
 		api.POST("/payments/:order_id/refund", middleware.RequireRoles(model.RoleUser), paymentH.Refund)
 
+		// Wallet
+		api.GET("/wallet/summary", walletH.Summary)
+		api.GET("/wallet/transactions", walletH.Transactions)
+		api.GET("/wallet/operations", walletH.Operations)
+		api.GET("/wallet/operations/:id", walletH.OperationDetail)
+		api.POST("/wallet/recharge", walletH.Recharge)
+		api.POST("/wallet/withdraw", walletH.Withdraw)
+
 		// Notifications
+		api.GET("/messages/overview", messageH.Overview)
+		api.GET("/messages/overview/detail", messageH.OverviewDetail)
 		api.GET("/notifications", messageH.ListNotifications)
+		api.GET("/notifications/:id", messageH.GetNotification)
 		api.GET("/notifications/unread-count", messageH.UnreadNotificationCount)
 		api.POST("/notifications/:id/read", messageH.ReadNotification)
 		api.POST("/notifications/read-all", messageH.ReadAllNotifications)
@@ -98,8 +119,14 @@ func NewRouter(h *Handler, db *gorm.DB, redis *redis.Client, jwt *auth.JWT) *gin
 		api.GET("/files/token", systemH.GetUploadToken)
 
 		// Chat
+		api.GET("/chat/sessions", messageH.Sessions)
 		api.GET("/chat/history", messageH.ChatHistory)
 		api.GET("/chat/unread-count", messageH.UnreadChatCount)
+		api.POST("/chat/read", messageH.ReadChat)
+
+		// Feedback
+		api.GET("/feedback/types", feedbackH.Types)
+		api.POST("/feedback", feedbackH.Submit)
 
 		// System
 		api.GET("/system/config", systemH.GetConfig)

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"math"
 	"strconv"
 	"strings"
 
@@ -47,6 +48,34 @@ func parsePageSize(c *gin.Context) (int, int) {
 		size = 100
 	}
 	return page, size
+}
+
+func parseOptionalIntQuery(c *gin.Context, key string, defaultValue int) int {
+	raw := strings.TrimSpace(c.Query(key))
+	if raw == "" {
+		return defaultValue
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value <= 0 {
+		return defaultValue
+	}
+	return value
+}
+
+func parseOptionalFloatQuery(c *gin.Context, key string) float64 {
+	return parseOptionalFloatQueryWithDefault(c, key, 0)
+}
+
+func parseOptionalFloatQueryWithDefault(c *gin.Context, key string, defaultValue float64) float64 {
+	raw := strings.TrimSpace(c.Query(key))
+	if raw == "" {
+		return defaultValue
+	}
+	value, err := strconv.ParseFloat(raw, 64)
+	if err != nil || math.IsNaN(value) || math.IsInf(value, 0) {
+		return defaultValue
+	}
+	return value
 }
 
 func bearerToken(c *gin.Context) (string, error) {

@@ -148,8 +148,11 @@ func (a *Application) migrate() error {
 		&model.Payment{},
 		&model.ChatMessage{},
 		&model.Notification{},
+		&model.Feedback{},
 		&model.Review{},
 		&model.OrderEvent{},
+		&model.WalletTransaction{},
+		&model.WalletOperation{},
 	)
 }
 

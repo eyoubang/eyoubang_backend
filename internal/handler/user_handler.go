@@ -83,6 +83,16 @@ func (h *UserHandler) Me(c *gin.Context) {
 	Success(c, u)
 }
 
+func (h *UserHandler) Dashboard(c *gin.Context) {
+	uid := c.GetUint(middleware.ContextUserID)
+	data, err := h.services.Portal.Dashboard(uid)
+	if err != nil {
+		HandleError(c, err)
+		return
+	}
+	Success(c, data)
+}
+
 type updateMeReq struct {
 	Name      string `json:"name" binding:"required,max=100"`
 	AvatarURL string `json:"avatar_url" binding:"omitempty,max=255"`

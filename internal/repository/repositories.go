@@ -13,16 +13,22 @@ type Repositories struct {
 	Payment *PaymentRepository
 	Message *MessageRepository
 	Review  *ReviewRepository
+	Wallet  *WalletRepository
+	WalletOperation *WalletOperationRepository
+	Feedback *FeedbackRepository
 }
 
 func NewRepositories(db *gorm.DB, redis *redis.Client) *Repositories {
 	return &Repositories{
 		User:    NewUserRepository(db),
 		Address: NewAddressRepository(db),
-		Order:   NewOrderRepository(db),
+		Order:   NewOrderRepository(db, redis),
 		Rider:   NewRiderRepository(db, redis),
 		Payment: NewPaymentRepository(db),
 		Message: NewMessageRepository(db),
 		Review:  NewReviewRepository(db),
+		Wallet:  NewWalletRepository(db),
+		WalletOperation: NewWalletOperationRepository(db),
+		Feedback: NewFeedbackRepository(db),
 	}
 }

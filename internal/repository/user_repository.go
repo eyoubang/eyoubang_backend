@@ -41,3 +41,12 @@ func (r *UserRepository) UpdatePassword(id uint, password string) error {
 func (r *UserRepository) UpdateScore(id uint, score float64) error {
 	return r.db.Model(&model.User{}).Where("id = ?", id).Update("score", score).Error
 }
+
+func (r *UserRepository) FindByIDs(ids []uint) ([]model.User, error) {
+	if len(ids) == 0 {
+		return []model.User{}, nil
+	}
+	var users []model.User
+	err := r.db.Where("id IN ?", ids).Find(&users).Error
+	return users, err
+}

@@ -34,9 +34,60 @@ func (r *MessageRepository) CreateNotification(n *model.Notification) error {
 	return r.db.Create(n).Error
 }
 
-func (r *MessageRepository) ListNotifications(uid uint, page, size int) ([]model.Notification, error) {
+func (r *MessageRepository) FindNotificationByID(id, uid uint) (*model.Notification, error) {
+	var item model.Notification
+	err := r.db.Where("id = ? AND user_id = ?", id, uid).First(&item).Error
+	return &item, err
+}
+
+func (r *MessageRepository) ListNotifications(uid uint, notificationType string, page, size int) ([]model.Notification, error) {
 	var list []model.Notification
-	err := r.db.Where("user_id = ?", uid).Order("id desc").Offset((page - 1) * size).Limit(size).Find(&list).Error
+	tx := r.db.Where("user_id = ?", uid).Order("id desc")
+	if notificationType != "" && notificationType != "all" {
+		tx = tx.Where("type = ?", notificationType)
+	}
+	err := tx.Offset((page - 1) * size).Limit(size).Find(&list).Error
+	return list, err
+}
+
+func (r *MessageRepository) CountUnreadNotificationsByType(uid uint, types ...string) (int64, error) {
+	var count int64
+	tx := r.db.Model(&model.Notification{}).Where("user_id = ? AND `read` = ?", uid, false)
+	if len(types) > 0 {
+		tx = tx.Where("type IN ?", types)
+	}
+	err := tx.Count(&count).Error
+	return count, err
+}
+
+func (r *MessageRepository) CountUnreadChatByOrder(uid, orderID uint) (int64, error) {
+	var count int64
+	err := r.db.Model(&model.ChatMessage{}).
+		Where("receiver_id = ? AND order_id = ? AND `read` = ?", uid, orderID, false).
+		Count(&count).Error
+	return count, err
+}
+
+func (r *MessageRepository) MarkChatReadByOrder(uid, orderID uint) (int64, error) {
+	tx := r.db.Model(&model.ChatMessage{}).
+		Where("receiver_id = ? AND order_id = ? AND `read` = ?", uid, orderID, false).
+		Update("read", true)
+	return tx.RowsAffected, tx.Error
+}
+
+func (r *MessageRepository) ListRecentChats(uid uint, limit int) ([]model.ChatMessage, error) {
+	var list []model.ChatMessage
+	err := r.db.Where("sender_id = ? OR receiver_id = ?", uid, uid).Order("id desc").Limit(limit).Find(&list).Error
+	return list, err
+}
+
+func (r *MessageRepository) ListRecentNotificationsByType(uid uint, notificationType string, limit int) ([]model.Notification, error) {
+	tx := r.db.Where("user_id = ?", uid).Order("id desc")
+	if notificationType != "" && notificationType != "all" {
+		tx = tx.Where("type = ?", notificationType)
+	}
+	var list []model.Notification
+	err := tx.Limit(limit).Find(&list).Error
 	return list, err
 }
 
